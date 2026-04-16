@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SafeVision · Accident Prevention AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ══ RESET & TOKENS ══════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07080d;--surface:#0e1017;--panel:#12151e;--border:#1a1f32;
+  --red:#e8312a;--orange:#ff6535;--text:#e4e7f2;
+  --muted:#525978;--green:#22c55e;--yellow:#f59e0b;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* ══ PAGE SYSTEM ══════════════════════════════════════════ */
+.page{display:none;min-height:100vh}
+#home.active{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden}
+#upload.active,#results.active{display:flex;flex-direction:column}
+
+/* ══ NAV ══════════════════════════════════════════════════ */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:14px 32px;
+  border-bottom:1px solid var(--border);background:rgba(7,8,13,.94);
+  backdrop-filter:blur(16px);position:sticky;top:0;z-index:500;flex-shrink:0}
+.brand{font-family:'Rajdhani',sans-serif;font-size:1.3rem;font-weight:700;letter-spacing:.5px}
+.brand b{color:var(--red)}
+.nav-btn{background:transparent;border:1px solid var(--border);color:var(--muted);
+  padding:8px 20px;border-radius:6px;cursor:pointer;font-size:.82rem;transition:all .2s}
+.nav-btn:hover{border-color:var(--red);color:var(--text)}
+
+/* ══ HOME BG ══════════════════════════════════════════════ */
+#home{background:radial-gradient(ellipse 110% 65% at 50% 0%,#0b1120 0%,var(--bg) 72%)}
+#home::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(232,49,42,.032) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(232,49,42,.032) 1px,transparent 1px);
+  background-size:56px 56px}
+
+/* ══ ROAD SCENE ═══════════════════════════════════════════ */
+.scene{width:100%;height:200px;position:relative;overflow:hidden;margin-bottom:26px;flex-shrink:0}
+.road{position:absolute;bottom:0;left:0;right:0;height:92px;
+  background:linear-gradient(180deg,#131720 0%,#0b0d12 100%);border-top:2px solid #1c2233}
+.dash{position:absolute;bottom:38px;width:68px;height:5px;border-radius:3px;
+  background:rgba(245,166,35,.52);animation:droll 1.6s linear infinite}
+.dash:nth-child(1){left:5%;animation-delay:0s}.dash:nth-child(2){left:22%;animation-delay:-.4s}
+.dash:nth-child(3){left:39%;animation-delay:-.8s}.dash:nth-child(4){left:56%;animation-delay:-1.2s}
+.dash:nth-child(5){left:73%;animation-delay:-1.6s}
+@keyframes droll{0%{transform:translateX(0);opacity:.68}88%{opacity:.68}100%{transform:translateX(-320px);opacity:0}}
+
+/* ego car */
+.ego{position:absolute;bottom:50px;left:52px;z-index:10;opacity:0;
+  animation:ego-in .7s ease forwards;animation-delay:.3s}
+@keyframes ego-in{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:translateX(0)}}
+.beacon{position:absolute;top:-17px;left:50%;transform:translateX(-50%);
+  width:13px;height:13px;border-radius:50%;background:var(--red);
+  box-shadow:0 0 14px 5px rgba(232,49,42,.75);animation:blink .72s ease-in-out infinite alternate}
+@keyframes blink{from{opacity:1;box-shadow:0 0 18px 8px rgba(232,49,42,.9)}
+  to{opacity:.1;box-shadow:0 0 4px 1px rgba(232,49,42,.1)}}
+
+/* approaching vehicles */
+.veh{position:absolute;bottom:53px;opacity:0}
+.veh.on{animation:approach var(--dur,6s) ease-in-out var(--delay,1s) infinite}
+@keyframes approach{
+  0%{transform:translateX(150px) scale(.25);opacity:0}
+  20%{opacity:.6}55%{transform:translateX(0) scale(.86);opacity:1}
+  68%,100%{transform:translateX(0) scale(.86);opacity:1}}
+.veh .hl{opacity:0}
+.veh.on .hl{animation:hlg var(--dur,6s) ease-in-out var(--delay,1s) infinite}
+@keyframes hlg{0%,22%{opacity:0}36%,100%{opacity:1}}
+
+.fog{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(145,170,215,.10) 0%,transparent 58%);
+  animation:fogd 10s ease-in-out infinite alternate}
+@keyframes fogd{from{opacity:.38}to{opacity:1}}
+
+/* ══ HOME TEXT ════════════════════════════════════════════ */
+.home-body{text-align:center;z-index:20;padding:0 24px;opacity:0;
+  animation:fadeup .8s ease forwards;animation-delay:1.1s}
+@keyframes fadeup{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.badge{display:inline-flex;align-items:center;gap:9px;background:rgba(232,49,42,.09);
+  border:1px solid rgba(232,49,42,.25);border-radius:20px;padding:6px 18px;
+  font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;
+  letter-spacing:2.5px;text-transform:uppercase;color:var(--orange);margin-bottom:22px}
+.badge::before{content:'';width:7px;height:7px;border-radius:50%;
+  background:var(--red);animation:blink .72s infinite alternate}
+h1{font-family:'Rajdhani',sans-serif;font-size:clamp(2.7rem,6.5vw,5rem);
+  font-weight:700;line-height:1.04;letter-spacing:-1px;margin-bottom:18px}
+h1 span{color:var(--red)}
+.sub{color:var(--muted);font-size:clamp(.86rem,1.8vw,1rem);max-width:480px;
+  margin:0 auto 40px;line-height:1.8}
+.btn-start{display:inline-flex;align-items:center;gap:10px;background:var(--red);color:#fff;
+  font-family:'Rajdhani',sans-serif;font-size:1.05rem;font-weight:700;
+  letter-spacing:1.5px;text-transform:uppercase;padding:15px 46px;border:none;
+  border-radius:7px;cursor:pointer;position:relative;overflow:hidden;
+  box-shadow:0 4px 30px rgba(232,49,42,.45);animation:glow 2.5s ease-in-out infinite;
+  transition:transform .18s}
+.btn-start:hover{transform:translateY(-2px)}
+.btn-start::after{content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);
+  transform:translateX(-100%);animation:shim 3s ease-in-out infinite}
+@keyframes shim{to{transform:translateX(100%)}}
+@keyframes glow{0%,100%{box-shadow:0 4px 28px rgba(232,49,42,.42)}
+  50%{box-shadow:0 4px 52px rgba(232,49,42,.78)}}
+
+/* ══ UPLOAD PAGE ══════════════════════════════════════════ */
+.page-body{flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:48px 24px}
+.page-title{font-family:'Rajdhani',sans-serif;font-size:1.9rem;font-weight:700;margin-bottom:6px}
+.page-sub{color:var(--muted);font-size:.88rem;margin-bottom:34px}
+.dz{width:100%;max-width:540px;border:2px dashed var(--border);border-radius:14px;
+  padding:52px 28px;text-align:center;cursor:pointer;position:relative;transition:all .24s}
+.dz:hover,.dz.drag{border-color:var(--red);background:rgba(232,49,42,.04)}
+.dz input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{font-size:2.8rem;margin-bottom:12px}.dz-label{font-size:1rem;margin-bottom:5px}
+.dz-hint{font-size:.76rem;color:var(--muted)}
+.prev-box{display:none;width:100%;max-width:540px;margin-top:18px;border-radius:10px;
+  overflow:hidden;background:#000;position:relative}
+.prev-box img,.prev-box video{width:100%;max-height:250px;object-fit:contain;display:block}
+.prev-name{position:absolute;bottom:0;left:0;right:0;padding:5px 12px;
+  background:rgba(0,0,0,.72);font-size:.73rem;color:var(--muted)}
+.btn-run{display:none;margin-top:22px;padding:14px 58px;background:var(--red);color:#fff;
+  font-family:'Rajdhani',sans-serif;font-size:1.05rem;font-weight:700;
+  letter-spacing:1.5px;text-transform:uppercase;border:none;border-radius:8px;
+  cursor:pointer;box-shadow:0 4px 26px rgba(232,49,42,.36);transition:all .2s}
+.btn-run:hover{background:#c01f19;transform:translateY(-1px)}
+.btn-run:disabled{opacity:.48;cursor:not-allowed;transform:none}
+
+/* ══ RESULTS PAGE ═════════════════════════════════════════ */
+.res-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:26px 30px;
+  max-width:1200px;margin:0 auto;width:100%;flex:1}
+@media(max-width:820px){.res-grid{grid-template-columns:1fr;padding:16px}}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:22px}
+.panel-title{font-family:'Rajdhani',sans-serif;font-size:.9rem;font-weight:700;
+  letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:16px;
+  display:flex;align-items:center;gap:8px}
+.panel-title::before{content:'';width:3px;height:15px;background:var(--red);border-radius:2px}
+.img-wrap{border-radius:8px;overflow:hidden;background:#000;margin-bottom:14px}
+.img-wrap img{width:100%;max-height:320px;object-fit:contain;display:block}
+.img-wrap.no-obj{animation:rb .95s ease-in-out infinite alternate}
+@keyframes rb{from{box-shadow:0 0 0 0 rgba(232,49,42,0)}
+  to{box-shadow:0 0 0 8px rgba(232,49,42,.40);background:rgba(232,49,42,.06)}}
+.loader{display:none;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;padding:64px 20px;text-align:center}
+.loader.on{display:flex}
+.spin{width:46px;height:46px;border:3px solid var(--border);border-top-color:var(--red);
+  border-radius:50%;animation:spin .82s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-txt{color:var(--muted);font-size:.86rem}
+.summary{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;background:var(--surface);border:1px solid var(--border);
+  border-radius:8px;margin-bottom:14px}
+.sum-n{font-family:'Rajdhani',sans-serif;font-size:2rem;font-weight:700;color:var(--red)}
+.sum-lbl{font-size:.72rem;color:var(--muted);margin-top:1px}
+.pill{padding:5px 13px;border-radius:20px;font-size:.74rem;font-weight:600}
+.pill.safe{background:rgba(34,197,94,.14);color:var(--green)}
+.pill.danger{background:rgba(232,49,42,.14);color:var(--red)}
+.pill.warn{background:rgba(245,158,11,.14);color:var(--yellow)}
+.det-list{display:flex;flex-direction:column;gap:8px}
+.det-item{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 13px;background:var(--surface);border:1px solid var(--border);
+  border-left:3px solid var(--red);border-radius:8px;
+  animation:fadeup .3s ease both}
+.det-lbl{font-family:'Rajdhani',sans-serif;font-size:1rem;font-weight:600}
+.det-conf{font-size:.76rem;padding:3px 10px;border-radius:20px;
+  background:rgba(232,49,42,.11);color:var(--orange)}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:240px;color:var(--muted);text-align:center;gap:10px}
+.empty-ic{font-size:2.8rem;opacity:.28}
+.btn-new{display:block;width:100%;margin-top:18px;padding:12px;background:transparent;
+  color:var(--red);border:1px solid rgba(232,49,42,.5);border-radius:8px;
+  font-family:'Rajdhani',sans-serif;font-size:.9rem;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:background .2s}
+.btn-new:hover{background:rgba(232,49,42,.07)}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ PAGE 1 — HOME ══════════════════════════ -->
+<div id="home" class="page active">
+  <div class="scene">
+    <div class="fog"></div>
+    <div class="road">
+      <div class="dash"></div><div class="dash"></div><div class="dash"></div>
+      <div class="dash"></div><div class="dash"></div>
+    </div>
+
+    <!-- Ego car — bottom-left, fades in once -->
+    <div class="ego">
+      <div class="beacon"></div>
+      <svg width="106" viewBox="0 0 120 55" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="10" y="24" width="100" height="23" rx="5" fill="#1d2647"/>
+        <rect x="22" y="10" width="76" height="18" rx="6" fill="#253160"/>
+        <circle cx="26" cy="46" r="8" fill="#0c0c18" stroke="#353558" stroke-width="2.5"/>
+        <circle cx="94" cy="46" r="8" fill="#0c0c18" stroke="#353558" stroke-width="2.5"/>
+        <circle cx="26" cy="46" r="3" fill="#1e1e2e"/><circle cx="94" cy="46" r="3" fill="#1e1e2e"/>
+        <rect x="93" y="26" width="15" height="9" rx="2" fill="#fff8c0" opacity=".94"/>
+        <rect x="12" y="27" width="10" height="5" rx="1" fill="#e8312a" opacity=".85"/>
+        <rect x="28" y="12" width="64" height="13" rx="3" fill="#19386a" opacity=".78"/>
+      </svg>
+    </div>
+
+    <!-- Vehicles from right — JS adds class "on" with random delays -->
+    <div class="veh" id="v1" style="right:12%">
+      <svg width="62" viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="14" width="64" height="18" rx="3" fill="#2b3656"/>
+        <rect x="18" y="5"  width="44" height="13" rx="4" fill="#354272"/>
+        <circle cx="18" cy="32" r="6" fill="#0c0c18" stroke="#353558" stroke-width="2"/>
+        <circle cx="62" cy="32" r="6" fill="#0c0c18" stroke="#353558" stroke-width="2"/>
+        <rect class="hl" x="62" y="16" width="11" height="7" rx="2" fill="#fff8c0"/>
+        <rect x="8"  y="16" width="9"  height="5" rx="1" fill="#e8312a" opacity=".85"/>
+      </svg>
+    </div>
+    <div class="veh" id="v2" style="right:33%">
+      <svg width="55" viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="14" width="64" height="18" rx="3" fill="#1c2e1e"/>
+        <rect x="18" y="5"  width="44" height="13" rx="4" fill="#233825"/>
+        <circle cx="18" cy="32" r="6" fill="#0c0c18" stroke="#353558" stroke-width="2"/>
+        <circle cx="62" cy="32" r="6" fill="#0c0c18" stroke="#353558" stroke-width="2"/>
+        <rect class="hl" x="62" y="16" width="11" height="7" rx="2" fill="#fff8c0"/>
+        <rect x="8"  y="16" width="9"  height="5" rx="1" fill="#e8312a" opacity=".85"/>
+      </svg>
+    </div>
+    <div class="veh" id="v3" style="right:54%">
+      <svg width="48" viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="14" width="64" height="18" rx="3" fill="#35222a"/>
+        <rect x="18" y="5"  width="44" height="13" rx="4" fill="#452932"/>
+        <circle cx="18" cy="32" r="6" fill="#0c0c18" stroke="#353558" stroke-width="2"/>
+        <circle cx="62" cy="32" r="6" fill="#0c0c18" stroke="#353558" stroke-width="2"/>
+        <rect class="hl" x="62" y="16" width="11" height="7" rx="2" fill="#fff8c0"/>
+        <rect x="8"  y="16" width="9"  height="5" rx="1" fill="#e8312a" opacity=".85"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="home-body">
+    <div class="badge">Real-Time Object Detection · YOLO v11</div>
+    <h1>SafeVision<br/><span>Accident Prevention</span></h1>
+    <p class="sub">Deep learning powered detection that sees through fog, rain, and darkness — protecting lives before accidents happen.</p>
+    <button class="btn-start" id="btn-gs">⚡ Get Started</button>
+  </div>
+</div>
+
+
+<!-- ══════════════ PAGE 2 — UPLOAD ════════════════════════ -->
+<div id="upload" class="page">
+  <nav class="nav">
+    <div class="brand">Safe<b>Vision</b></div>
+    <button class="nav-btn" id="btn-h1">← Home</button>
+  </nav>
+  <div class="page-body">
+    <div class="page-title">Upload File</div>
+    <div class="page-sub">Images (JPG, PNG, BMP) · Videos (MP4, AVI, MOV) · Max 150 MB</div>
+
+    <div class="dz" id="dz"
+         ondragover="dzOver(event)" ondragleave="dzLeave()" ondrop="dzDrop(event)">
+      <input type="file" id="fin" accept="image/*,video/*" onchange="filePick(event)"/>
+      <div class="dz-icon">📂</div>
+      <div class="dz-label">Drag &amp; drop or click to browse</div>
+      <div class="dz-hint">Supports all major image and video formats</div>
+    </div>
+
+    <div class="prev-box" id="prev-box">
+      <img  id="pi" src="" alt="" style="display:none"/>
+      <video id="pv" src="" controls muted style="display:none"></video>
+      <div class="prev-name" id="pn"></div>
+    </div>
+
+    <button class="btn-run" id="btn-run">🔍 Run Detection</button>
+  </div>
+</div>
+
+
+<!-- ══════════════ PAGE 3 — RESULTS ═══════════════════════ -->
+<div id="results" class="page">
+  <nav class="nav">
+    <div class="brand">Safe<b>Vision</b></div>
+    <button class="nav-btn" id="btn-h2">← Home</button>
+  </nav>
+
+  <div class="res-grid">
+    <!-- Left: annotated image -->
+    <div class="panel">
+      <div class="panel-title">Annotated Output</div>
+      <div class="loader" id="loader">
+        <div class="spin"></div>
+        <div class="load-txt">Analysing with YOLOv11 …</div>
+      </div>
+      <div id="img-sec" style="display:none">
+        <div class="img-wrap" id="img-wrap">
+          <img id="res-img" src="" alt="Detection result"/>
+        </div>
+      </div>
+      <button class="btn-new" onclick="goUpload()">+ Upload New File</button>
+    </div>
+
+    <!-- Right: detections -->
+    <div class="panel">
+      <div class="panel-title">Detection Results</div>
+      <div class="empty" id="empty">
+        <div class="empty-ic">🎯</div>
+        <div style="font-size:.88rem">Results appear after detection</div>
+      </div>
+      <div id="det-sec" style="display:none">
+        <div class="summary">
+          <div>
+            <div class="sum-n" id="det-cnt">0</div>
+            <div class="sum-lbl">Objects Detected</div>
+          </div>
+          <span class="pill" id="pill">—</span>
+        </div>
+        <div class="det-list" id="det-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+/* ─── CONFIG ─────────────────────────────────────────────
+   Automatically points to local or deployed backend.
+   Change DEPLOYED_URL to your Render/Railway URL
+   after deploying.
+──────────────────────────────────────────────────────── */
+const DEPLOYED_URL  = "";   // e.g. "https://safevision.onrender.com"
+const IS_LOCAL = ["localhost","127.0.0.1"].includes(location.hostname);
+const API = IS_LOCAL ? "http://localhost:8000" : (DEPLOYED_URL || "");
+
+/* ─── VEHICLE ANIMATIONS (staggered, random absent) ───── */
+(function(){
+  document.querySelectorAll(".veh").forEach(v => {
+    if(Math.random() < 0.28) return;   // ~28% chance: vehicle absent this load
+    v.style.setProperty("--dur",   (5+Math.random()*6).toFixed(2)+"s");
+    v.style.setProperty("--delay", (0.9+Math.random()*4.5).toFixed(2)+"s");
+    v.classList.add("on");
+  });
+})();
+
+/* ─── PAGE NAV ───────────────────────────────────────── */
+let file = null;
+const $  = id => document.getElementById(id);
+
+function show(id){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  $(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+function goHome()  { file=null; resetUpload(); show("home"); }
+function goUpload(){ show("upload"); }
+function goRes()   { show("results"); }
+
+$("btn-gs").onclick  = goUpload;
+$("btn-h1").onclick  = goHome;
+$("btn-h2").onclick  = goHome;
+$("btn-run").onclick = runDetect;
+
+/* ─── DRAG & DROP ────────────────────────────────────── */
+function dzOver(e) { e.preventDefault(); $("dz").classList.add("drag"); }
+function dzLeave() { $("dz").classList.remove("drag"); }
+function dzDrop(e) { e.preventDefault(); dzLeave(); handleFile(e.dataTransfer.files[0]); }
+function filePick(e){ handleFile(e.target.files[0]); }
+
+function handleFile(f){
+  if(!f) return;
+  file = f;
+  const url = URL.createObjectURL(f);
+  $("prev-box").style.display = "block";
+  $("pn").textContent = f.name;
+  if(f.type.startsWith("video")){
+    $("pi").style.display="none"; $("pv").style.display="block"; $("pv").src=url;
+  } else {
+    $("pv").style.display="none"; $("pi").style.display="block"; $("pi").src=url;
+  }
+  $("btn-run").style.display="block";
+}
+
+/* ─── DETECTION ──────────────────────────────────────── */
+async function runDetect(){
+  if(!file) return;
+  const btn=$("btn-run"); btn.disabled=true;
+
+  goRes();
+  $("loader").classList.add("on");
+  $("img-sec").style.display  = "none";
+  $("det-sec").style.display  = "none";
+  $("empty").style.display    = "flex";
+
+  const fd=new FormData(); fd.append("file",file);
+  try{
+    const r = await fetch(`${API}/detect`,{method:"POST",body:fd});
+    if(!r.ok){
+      const e = await r.json().catch(()=>({detail:r.statusText}));
+      throw new Error(e.detail||"Server error "+r.status);
+    }
+    render(await r.json());
+  } catch(err){
+    alert("❌ Detection failed:\n"+err.message);
+    goUpload();
+  } finally{
+    $("loader").classList.remove("on");
+    btn.disabled=false;
+  }
+}
+
+/* ─── RENDER RESULTS ─────────────────────────────────── */
+function render(data){
+  const cnt = data.count||0;
+  $("img-sec").style.display="block";
+  if(data.result_image)
+    $("res-img").src="data:image/jpeg;base64,"+data.result_image;
+  $("img-wrap").classList.toggle("no-obj", cnt===0);
+
+  $("det-cnt").textContent=cnt;
+  const p=$("pill");
+  if(cnt===0){ p.textContent="No Objects"; p.className="pill warn"; }
+  else       { p.textContent="⚠ Objects Found"; p.className="pill danger"; }
+
+  const list=$("det-list"); list.innerHTML="";
+  (data.detections||[]).forEach((d,i)=>{
+    const el=document.createElement("div");
+    el.className="det-item";
+    el.style.animationDelay=(i*60)+"ms";
+    const conf = d.confidence!==null?`${d.confidence}%`:`×${d.frames} frames`;
+    el.innerHTML=`<span class="det-lbl">${d.label}</span><span class="det-conf">${conf}</span>`;
+    list.appendChild(el);
+  });
+
+  $("empty").style.display  ="none";
+  $("det-sec").style.display="block";
+}
+
+function resetUpload(){
+  $("prev-box").style.display="none";
+  $("btn-run").style.display ="none";
+  $("fin").value="";
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+.env
+
+# Large model weights — use HuggingFace or Git LFS
+model/best.pt
+*.pt
+*.onnx
+
+# Dataset & generated work (large, not for GitHub)
+sample_submission/
+work/
+backend/uploads/
+backend/results/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Logs & runs
+*.log
+runs/

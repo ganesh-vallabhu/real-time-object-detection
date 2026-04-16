@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: safevision
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: CONF_THRESH
+        value: "0.30"
+      - key: IOU_THRESH
+        value: "0.45"
+      - key: IMG_SIZE
+        value: "640"
+      - key: MAX_FRAMES
+        value: "300"
